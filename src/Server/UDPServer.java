@@ -16,18 +16,13 @@ public class UDPServer {
 
         while (true) {
 
-            DatagramPacket receivePacket =
-                new DatagramPacket(receiveData, receiveData.length);
+            DatagramPacket receivePacket = new DatagramPacket(receiveData, receiveData.length);
 
             serverSocket.receive(receivePacket);
 
-            // Empfangene Nachricht lesen
-            String message = new String(
-                receivePacket.getData(),
-                receivePacket.getOffset(),
-                receivePacket.getLength(),
-                StandardCharsets.UTF_8
-            );
+            // Empfangene Nachricht lesen, Wandelt nur die tatsächlich empfangenen Bytes um.
+            String message = new String(receivePacket.getData(),receivePacket.getOffset(),receivePacket.getLength(),StandardCharsets.UTF_8);
+            //-> getData() liefert das gesamte Byte-Array, getLength() gibt an, wie viele Bytes tatsächlich empfangen wurden, und getOffset() gibt die Startposition an.
 
             System.out.println("Empfangen: " + message);
 
@@ -43,16 +38,10 @@ public class UDPServer {
                 // Passende Pong-Nachricht erstellen
                 String response = "PONG;" + sequence + ";" + attempt;
 
-                byte[] sendData =
-                    response.getBytes(StandardCharsets.UTF_8);
+                byte[] sendData = response.getBytes(StandardCharsets.UTF_8);
 
                 // Antwort an den Absender schicken
-                DatagramPacket sendPacket = new DatagramPacket(
-                    sendData,
-                    sendData.length,
-                    receivePacket.getAddress(),
-                    receivePacket.getPort()
-                );
+                DatagramPacket sendPacket = new DatagramPacket(sendData, sendData.length, receivePacket.getAddress(), receivePacket.getPort());
 
                 serverSocket.send(sendPacket);
 

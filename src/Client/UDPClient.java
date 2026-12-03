@@ -14,35 +14,24 @@ public class UDPClient {
 
         int port = 9876;
 
-        int maxAttempts = 3;
+        int maxAttempts = 3; // damit man nicht unendlich oft versucht neu zu schicken
         int numberOfPings = 5;
 
         // Timeout: 1 Sekunde
         clientSocket.setSoTimeout(1000);
 
-        for (int sequence = 1;
-             sequence <= numberOfPings;
-             sequence++) {
+        for (int sequence = 1; sequence <= numberOfPings; sequence++) {
 
             boolean success = false;
 
             // Stop-and-Wait
-            for (int attempt = 1;
-                 attempt <= maxAttempts;
-                 attempt++) {
+            for (int attempt = 1; attempt <= maxAttempts; attempt++) {
 
-                String message =
-                    "PING;" + sequence + ";" + attempt;
+                String message = "PING;" + sequence + ";" + attempt;
 
-                byte[] sendData =
-                    message.getBytes(StandardCharsets.UTF_8);
+                byte[] sendData = message.getBytes(StandardCharsets.UTF_8);
 
-                DatagramPacket sendPacket = new DatagramPacket(
-                    sendData,
-                    sendData.length,
-                    IPAddress,
-                    port
-                );
+                DatagramPacket sendPacket = new DatagramPacket( sendData, sendData.length, IPAddress, port);
 
                 // Startzeit speichern
                 long startTime = System.nanoTime();
@@ -51,35 +40,25 @@ public class UDPClient {
 
                 System.out.println("Gesendet: " + message);
 
+                //_____warten auf antwort____________
                 try {
 
                     byte[] receiveData = new byte[1024];
 
-                    DatagramPacket receivePacket =
-                        new DatagramPacket(
-                            receiveData,
-                            receiveData.length
-                        );
+                    DatagramPacket receivePacket = new DatagramPacket(receiveData,receiveData.length);
 
                     // Auf Antwort warten
                     clientSocket.receive(receivePacket);
 
                     // Absender überprüfen
-                    if (!receivePacket.getAddress().equals(IPAddress)
-                        || receivePacket.getPort() != port) {
+                    if (!receivePacket.getAddress().equals(IPAddress) || receivePacket.getPort() != port) { // schauen ob empfangener port/ ip gleich ist
                         attempt--;
                         continue;
                     }
 
-                    String response = new String(
-                        receivePacket.getData(),
-                        receivePacket.getOffset(),
-                        receivePacket.getLength(),
-                        StandardCharsets.UTF_8
-                    );
+                    String response = new String(receivePacket.getData(), receivePacket.getOffset(), receivePacket.getLength(), StandardCharsets.UTF_8);
 
-                    String expected =
-                        "PONG;" + sequence + ";" + attempt;
+                    String expected = "PONG;" + sequence + ";" + attempt;
 
                     // Prüfen, ob die Antwort zum aktuellen Ping gehört
                     if (!response.equals(expected)) {
@@ -90,16 +69,11 @@ public class UDPClient {
                     // RTT berechnen
                     long endTime = System.nanoTime();
 
-                    double rtt =
-                        (endTime - startTime) / 1_000_000.0;
+                    double rtt = (endTime - startTime) / 1_000_000.0;
 
-                    System.out.println(
-                        "Antwort erhalten: " + response
-                    );
+                    System.out.println("Antwort erhalten: " + response);
 
-                    System.out.println(
-                        "RTT: " + rtt + " ms"
-                    );
+                    System.out.println("RTT: " + rtt + " ms");
 
                     success = true;
 
@@ -107,16 +81,12 @@ public class UDPClient {
 
                 } catch (SocketTimeoutException e) {
 
-                    System.out.println(
-                        "Timeout! Versuch " + attempt
-                    );
+                    System.out.println( "Timeout! Versuch " + attempt);
                 }
             }
 
             if (!success) {
-                System.out.println(
-                    "Ping " + sequence + " fehlgeschlagen!"
-                );
+                System.out.println("Ping " + sequence + " fehlgeschlagen!"); // wenn man zu viele versuche gebraucht hat & nie sucess = true erreicht wurde
             }
 
             System.out.println("----------------------");
