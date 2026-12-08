@@ -29,8 +29,10 @@ public class UDPClient {
             int numberOfPings = 5;
 
             // Timeout: 1 Sekunde
-            clientSocket.setSoTimeout(1000);
+            clientSocket.setSoTimeout(TIMEOUT);
 
+            //Hier stop and wait: client sendet ping, wartet auf pong, kommt pong wird nächster ping gesendet, wenn kein pong ping nochmal senden
+            //->Der Client wartet also immer auf eine Antwort bevor er mit der nächsten Sequenznummer weitermacht -> verhindert dass mehrere Pings gleichzeitig unbestätigt unterwegs sind
             for (int sequence = 1; sequence <= numberOfPings; sequence++) {
 
                 boolean success = false;
@@ -54,7 +56,7 @@ public class UDPClient {
                     // Bei der Simulation wird jeder zweite Ping beim ersten Versuch absichtlich nicht gesendet -> Konstante Ping muss auf true gesetzt werden
                     if (!(SIMULATE_PING_LOSS && sequence % 2 == 0 && attempt == 1)) {
 
-                        clientSocket.send(sendPacket);
+                        clientSocket.send(sendPacket); // also nur wenn mans fehlerfrei simuliert
 
                         System.out.println("Gesendet: " + message);
 
@@ -85,6 +87,8 @@ public class UDPClient {
 
                             String response = new String(receivePacket.getData(), receivePacket.getOffset(), receivePacket.getLength(), StandardCharsets.UTF_8);
 
+                            //zwei zahlen identifizieren nachricht (sequenznummer + versuch)
+                            //Der Client überprüft, ob der empfangene Pong tatsächlich zum aktuellen Ping und zum aktuellen Versuch gehört -> verhindert, dass eine alte Antwort fälschlicherweise als Bestätigung für einen neuen Ping gewertet wird
                             String expected = "PONG;" + sequence + ";" + attempt;
 
                             // Prüfen, ob die Antwort zum aktuellen Ping gehört

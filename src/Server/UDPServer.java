@@ -18,6 +18,9 @@ public class UDPServer {
 
             byte[] receiveData = new byte[1024];
 
+            // Letzte verarbeitete Sequenznummer speichern ( wichtig um dopplung zu erkennen)
+            int lastSequence = 0;
+
             while (true) {
 
                 DatagramPacket receivePacket = new DatagramPacket(receiveData, receiveData.length);
@@ -42,7 +45,22 @@ public class UDPServer {
                         // Nur positive Werte erlauben.
                         if (sequence <= 0 || attempt <= 0) {
 
-                            System.out.println("Ungültige Zahlenwerte!");
+                            System.out.println("Ungültige Zahlenwerte");
+                            continue;
+                        }
+
+                        //Dopplungen erkennen!!! -> Prüfen, ob die Nachricht bereits verarbeitet wurde
+                        if (sequence == lastSequence) {
+                            System.out.println("Doppelter Ping erkannt");
+
+                        } else if (sequence == lastSequence + 1) {
+
+                            // Neue SequenzNr speichern
+                            lastSequence = sequence;
+                            System.out.println("Neuer Ping wird verarbeitet");
+
+                        }else {
+                            System.out.println("Ungültige oder unerwartete SequenzNr");
                             continue;
                         }
 
@@ -50,11 +68,11 @@ public class UDPServer {
                         // jedes zweite Pingw wird ignoriert
                         if (SIMULATE_PONG_LOSS && sequence % 2 == 0) {
 
-                            System.out.println("PONG wird verworfen!");
+                            System.out.println("PONG wird verworfen");
                             continue;
                         }
 
-                        // Passende Pong-Nachricht erstellen
+                        // Passende Pong-Nachricht erstellen mit der selben Sequenznummer
                         String response = "PONG;" + sequence + ";" + attempt;
 
                         byte[] sendData = response.getBytes(StandardCharsets.UTF_8);
