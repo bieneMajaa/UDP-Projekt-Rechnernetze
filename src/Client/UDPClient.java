@@ -1,6 +1,7 @@
 package Client;
 
 
+import java.io.IOException;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
 
@@ -8,92 +9,130 @@ public class UDPClient {
 
     public static void main(String[] args) throws Exception {
 
-        DatagramSocket clientSocket = new DatagramSocket();
+        DatagramSocket clientSocket = null;
 
-        InetAddress IPAddress = InetAddress.getByName("localhost");
+        //für test -> Ping wird absichtlich verloren
+        final boolean SIMULATE_PING_LOSS = false;
 
-        int port = 9876;
+        // Maximale Wartezeit auf eine Antwort in Millisekunden.
+        final int TIMEOUT = 1000;
 
-        int maxAttempts = 3; // damit man nicht unendlich oft versucht neu zu schicken
-        int numberOfPings = 5;
+        try{
 
-        // Timeout: 1 Sekunde
-        clientSocket.setSoTimeout(1000);
+            clientSocket = new DatagramSocket();
 
-        for (int sequence = 1; sequence <= numberOfPings; sequence++) {
+            InetAddress IPAddress = InetAddress.getByName("localhost");
 
-            boolean success = false;
+            int port = 9876;
 
-            // Stop-and-Wait
-            for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            int maxAttempts = 3; // damit man nicht unendlich oft versucht neu zu schicken
+            int numberOfPings = 5;
 
-                String message = "PING;" + sequence + ";" + attempt;
+            // Timeout: 1 Sekunde
+            clientSocket.setSoTimeout(1000);
 
-                byte[] sendData = message.getBytes(StandardCharsets.UTF_8);
+            for (int sequence = 1; sequence <= numberOfPings; sequence++) {
 
-                DatagramPacket sendPacket = new DatagramPacket( sendData, sendData.length, IPAddress, port);
+                boolean success = false;
 
-                // Startzeit speichern
-                long startTime = System.nanoTime();
+                // Stop-and-Wait
+                for (int attempt = 1; attempt <= maxAttempts; attempt++) {
 
-                clientSocket.send(sendPacket);
+                    String message = "PING;" + sequence + ";" + attempt;
 
-                System.out.println("Gesendet: " + message);
+                    byte[] sendData = message.getBytes(StandardCharsets.UTF_8);
 
-                //_____warten auf antwort____________
-                try {
+                    DatagramPacket sendPacket = new DatagramPacket( sendData, sendData.length, IPAddress, port);
 
-                    byte[] receiveData = new byte[1024];
+                    // Startzeit speichern
+                    long startTime = System.nanoTime();
 
-                    DatagramPacket receivePacket = new DatagramPacket(receiveData,receiveData.length);
+                    //Timeout wird eingestellt -> max. 1s soll auf eine Antwort gewartet werden
+                    clientSocket.setSoTimeout(TIMEOUT);
 
-                    // Auf Antwort warten
-                    clientSocket.receive(receivePacket);
+                    // PING senden.
+                    // Bei der Simulation wird jeder zweite Ping beim ersten Versuch absichtlich nicht gesendet -> Konstante Ping muss auf true gesetzt werden
+                    if (!(SIMULATE_PING_LOSS && sequence % 2 == 0 && attempt == 1)) {
 
-                    // Absender überprüfen
-                    if (!receivePacket.getAddress().equals(IPAddress) || receivePacket.getPort() != port) { // schauen ob empfangener port/ ip gleich ist
-                        attempt--;
-                        continue;
+                        clientSocket.send(sendPacket);
+
+                        System.out.println("Gesendet: " + message);
+
+                    } else {
+
+                        System.out.println("PING wird testweise verworfen: " + message);
                     }
 
-                    String response = new String(receivePacket.getData(), receivePacket.getOffset(), receivePacket.getLength(), StandardCharsets.UTF_8);
+                    
 
-                    String expected = "PONG;" + sequence + ";" + attempt;
+                    //_____warten auf antwort____________
+                    try {
+                        while(true){
 
-                    // Prüfen, ob die Antwort zum aktuellen Ping gehört
-                    if (!response.equals(expected)) {
-                        attempt--;
-                        continue;
+                            byte[] receiveData = new byte[1024];
+
+                            DatagramPacket receivePacket = new DatagramPacket(receiveData,receiveData.length);
+
+                            // Auf Antwort warten
+                            clientSocket.receive(receivePacket);
+
+                            // Absender überprüfen
+                            if (!receivePacket.getAddress().equals(IPAddress) || receivePacket.getPort() != port) { // schauen ob empfangener port/ ip gleich ist
+                                //attempt--; -> fremde nachrichten sollen ignoriert werden & nicht als Versuch zählen
+                                System.out.println("Fremde Nachricht ignoriert");
+                                continue;
+                            }
+
+                            String response = new String(receivePacket.getData(), receivePacket.getOffset(), receivePacket.getLength(), StandardCharsets.UTF_8);
+
+                            String expected = "PONG;" + sequence + ";" + attempt;
+
+                            // Prüfen, ob die Antwort zum aktuellen Ping gehört
+                            if (!response.equals(expected)) {
+                                //attempt--; //falsche oder verspätete Nachrichten ignorieren
+                                System.out.println("Ungültige oder verspätete Nachricht wird ignoriert");
+                                continue;
+                            }
+
+                            // RTT berechnen
+                            long endTime = System.nanoTime();
+
+                            double rtt = (endTime - startTime) / 1_000_000.0;
+
+                            System.out.println("Antwort erhalten: " + response);
+
+                            System.out.println("RTT: " + rtt + " ms");
+
+                            success = true;
+
+                            break;
+                        }
+                    } catch (SocketTimeoutException e) { //wenn innerhlab 1s keine passende antwort kam
+
+                        System.out.println( "Timeout! Versuch " + attempt);
                     }
-
-                    // RTT berechnen
-                    long endTime = System.nanoTime();
-
-                    double rtt = (endTime - startTime) / 1_000_000.0;
-
-                    System.out.println("Antwort erhalten: " + response);
-
-                    System.out.println("RTT: " + rtt + " ms");
-
-                    success = true;
-
-                    break;
-
-                } catch (SocketTimeoutException e) {
-
-                    System.out.println( "Timeout! Versuch " + attempt);
+                    if(success) {break;} // wenn passende Antwort ankommt, keine weiteren versuche nötig
                 }
+                //wenn alle versuche erfolglos sind
+                if (!success) {
+                    System.out.println("Ping " + sequence + " fehlgeschlagen!"); // wenn man zu viele versuche gebraucht hat & nie sucess = true erreicht wurde
+                }
+
+                System.out.println("----------------------");
             }
 
-            if (!success) {
-                System.out.println("Ping " + sequence + " fehlgeschlagen!"); // wenn man zu viele versuche gebraucht hat & nie sucess = true erreicht wurde
-            }
-
-            System.out.println("----------------------");
+        
+        }catch(IOException e){
+            //Fehler bei der Netzwerkkomunikation behandeln
+            System.out.println("CLient-Fehler: "+ e.getMessage());
+        }finally{
+            //Socket am Ende schließen
+            if (clientSocket != null) {
+                    clientSocket.close();
+                    System.out.println("Client-Socket geschlossen.");
+                }
         }
-
-        clientSocket.close();
-    }
+}
 }
 
 
