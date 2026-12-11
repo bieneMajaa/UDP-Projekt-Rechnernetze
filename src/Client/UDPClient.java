@@ -94,7 +94,7 @@ public class UDPClient {
                             // Prüfen, ob die Antwort zum aktuellen Ping gehört
                             if (!response.equals(expected)) {
                                 //attempt--; //falsche oder verspätete Nachrichten ignorieren
-                                System.out.println("Ungültige oder verspätete Nachricht wird ignoriert");
+                                System.out.println("Ungültige oder verspätete Nachricht wird ignoriert. ");
                                 continue;
                             }
 

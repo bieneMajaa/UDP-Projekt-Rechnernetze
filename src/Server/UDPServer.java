@@ -12,7 +12,7 @@ public class UDPServer {
 
             serverSocket = new DatagramSocket(9876);
             //für test -> Pong wird absichtlich verloren
-            final boolean SIMULATE_PONG_LOSS = true;
+            final boolean SIMULATE_PONG_LOSS = false;
 
             System.out.println("Server gestartet...");
 
@@ -31,7 +31,7 @@ public class UDPServer {
                 String message = new String(receivePacket.getData(),receivePacket.getOffset(),receivePacket.getLength(),StandardCharsets.UTF_8);
                 //-> getData() liefert das gesamte Byte-Array, getLength() gibt an, wie viele Bytes tatsächlich empfangen wurden, und getOffset() gibt die Startposition an.
 
-                System.out.println("Empfangen: " + message);
+                System.out.println("[Server]Empfangen: " + message);
 
                 // Nachricht zerlegen
                 String[] parts = message.split(";");
@@ -80,6 +80,21 @@ public class UDPServer {
                         // Antwort an den Absender schicken
                         DatagramPacket sendPacket = new DatagramPacket(sendData, sendData.length, receivePacket.getAddress(), receivePacket.getPort());
 
+
+                        //verzögertes pong
+                        if (sequence == 2 && attempt == 1) {
+
+                            System.out.println("PONG wird absichtlich 2 Sekunden verzögert!");
+
+                            try {
+                                Thread.sleep(2000);
+                            } catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                                return;
+                            }
+                        }
+
+                       
                         serverSocket.send(sendPacket);
 
                         System.out.println("Gesendet: " + response);
