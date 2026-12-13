@@ -13,6 +13,7 @@ public class UDPServer {
             serverSocket = new DatagramSocket(9876);
             //für test -> Pong wird absichtlich verloren
             final boolean SIMULATE_PONG_LOSS = false;
+            final boolean SIMULATE_PONG_DELAY = true;
 
             System.out.println("Server gestartet...");
 
@@ -71,6 +72,11 @@ public class UDPServer {
                             System.out.println("PONG wird verworfen");
                             continue;
                         }
+                        // Test: PONG-Nachrichten absichtlich verspäten (mit TIMEOUT). -> Konstante auf true setzen 
+                        if (SIMULATE_PONG_DELAY && sequence == 2 && attempt == 1) {
+                            System.out.println("PONG wird absichtlich 2 Sekunden verzögert!");
+                            Thread.sleep(2000);
+                        }
 
                         // Passende Pong-Nachricht erstellen mit der selben Sequenznummer
                         String response = "PONG;" + sequence + ";" + attempt;
@@ -79,20 +85,6 @@ public class UDPServer {
 
                         // Antwort an den Absender schicken
                         DatagramPacket sendPacket = new DatagramPacket(sendData, sendData.length, receivePacket.getAddress(), receivePacket.getPort());
-
-
-                        //verzögertes pong
-                        if (sequence == 2 && attempt == 1) {
-
-                            System.out.println("PONG wird absichtlich 2 Sekunden verzögert!");
-
-                            try {
-                                Thread.sleep(2000);
-                            } catch (InterruptedException e) {
-                                Thread.currentThread().interrupt();
-                                return;
-                            }
-                        }
 
                        
                         serverSocket.send(sendPacket);

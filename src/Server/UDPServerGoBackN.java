@@ -12,7 +12,10 @@ public class UDPServerGoBackN {
 
             serverSocket = new DatagramSocket(9876);
             //für test -> Pong wird absichtlich verloren
-            final boolean SIMULATE_PONG_LOSS = true;
+            final boolean SIMULATE_PONG_LOSS = false;
+            //für test -> pong verspätet sich nur
+            final boolean SIMULATE_PONG_DELAY = true;
+            boolean pongAlreadyDelayed = false;
 
             //merkt sich ob Pong absichtlichtlich verworfen wurde
             boolean pongAlreadyLost = false;
@@ -46,11 +49,7 @@ public class UDPServerGoBackN {
 
                         // Sequenznummer auslesen
                         int sequence = Integer.parseInt(parts[1]);
-
-                        if(sequence<=0){
-                            System.out.println("Ungültige Sequenznummer");
-                            continue;
-                        }
+                        if(sequence<=0){ System.out.println("Ungültige Sequenznummer");continue; }
                     
 //-----------ab hier anders-----------------------
 
@@ -88,6 +87,13 @@ public class UDPServerGoBackN {
                             
                             pongAlreadyLost = true;
                             continue; //keine Antwort verschicken
+                        }
+                        
+                        //Simulation Pong Verspätung
+                        if (SIMULATE_PONG_DELAY && ack >= 2 && !pongAlreadyDelayed) {
+                            System.out.println("Pong wird testweise verzögert: " + ack);
+                            pongAlreadyDelayed = true;
+                            Thread.sleep(1500); //es geht weiter( kein continue), aber erst nach ner pause
                         }
                         
                         // 5. Pong-Nachricht zurücksenden

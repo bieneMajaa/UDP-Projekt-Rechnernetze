@@ -11,8 +11,8 @@ public class UDPClientGoBackN {
         DatagramSocket clientSocket = null;
         
         //für test -> Ping wird absichtlich verloren
-       // final boolean SIMULATE_PING_LOSS = false;
-
+        final boolean SIMULATE_PING_LOSS = false;
+        boolean pingAlreadyLost = false;
 
         try{
 
@@ -22,11 +22,9 @@ public class UDPClientGoBackN {
 
             int port = 9876;
 
-            int maxAttempts = 3; // damit man nicht unendlich oft versucht neu zu schicken
 
-//-----------ab hier anders-----------------------
             //Anzahl der Pings die ingesamt versendet werden 
-            int numberOfPings = 10;
+            int numberOfPings = 5;
 
             //max. Anzahl an gleichzeitig unbestätigten Pings
             final int WINDOW_SIZE = 3;
@@ -55,7 +53,6 @@ public class UDPClientGoBackN {
             //speichert ob ein Ping erneut gesendet wurde -> für wdh pings wird kein RTT berechnet (Antwort kann nciht eindeutig zugeordnet werden)
             boolean[] retransmitted = new boolean[numberOfPings+1];
 
-//-----------bis hier anders-----------------------
             // Timeout: 1 Sekunde
             clientSocket.setSoTimeout(TIMEOUT);
 
@@ -88,10 +85,15 @@ public class UDPClientGoBackN {
                         timerStart = System.nanoTime();
                     }
 
-                    //Ping wird gesendet
-                    clientSocket.send(sendPacket);
-
-                    System.out.println("Gesendet: " + message);
+                    //Ping wird gesendet, falls wir keinen fehler simulieren
+                   // statt: clientSocket.send(sendPacket);
+                    if (SIMULATE_PING_LOSS && nextSequence == 2 && !pingAlreadyLost) {
+                        System.out.println("Ping wird testweise verworfen: " + message);
+                        pingAlreadyLost = true;
+                    } else {
+                        clientSocket.send(sendPacket);
+                        System.out.println("Gesendet: " + message);
+                    }
 
                     //nächste Sequenznr wird vorbereitet
                     nextSequence++;
@@ -100,28 +102,27 @@ public class UDPClientGoBackN {
                  if (nextSequence > base) {
                     System.out.println("------------------------");
                 }
-
-//-----------ab hier 100% anders-----------------------              
+            
                 // 2. Auf Bestätigung warten
 
                 try {
                     //wird berechnet wie viel Zeit, seitdem der Timer gestartet wurde, vergangen ist
-                    long elapsed = (System.nanoTime() - timerStart) / 1_000_000;
+                    long vergangen = (System.nanoTime() - timerStart) / 1_000_000;
 
                     //verbleibende Zeit abwarten
-                    int remaining = TIMEOUT - (int) elapsed;
+                    int remaining = TIMEOUT - (int) vergangen;
 
                     //wenn Zeit bereits abgelaufen ist wird Timeout gelöscht
                     if (remaining <= 0) throw new SocketTimeoutException();
                     
-
+                    //setzt, wie lange das nächste .receive() höchstens blockieren darf (Restzeit des laufenden Timers :(remaining))
                     clientSocket.setSoTimeout(remaining);
 
                     byte[] receiveData = new byte[1024];
 
                     DatagramPacket receivePacket = new DatagramPacket(receiveData,receiveData.length);
 
-                    //auf Pong warten
+                    //auf Pong warten--------------------------------------
                     clientSocket.receive(receivePacket);
 
                     // Absender überprüfen
@@ -240,8 +241,7 @@ public class UDPClientGoBackN {
                 System.out.println("Alle Pings erfolgreich übertragen!");
                 System.out.println("--------------------");
             }
-
- //-----------bis hier anders-----------------------       
+       
         }catch(IOException e){
             //Fehler bei der Netzwerkkomunikation behandeln
             System.out.println("CLient-Fehler: "+ e.getMessage());
