@@ -14,14 +14,19 @@ public class UDPServerGoBackN {
             //für test -> Pong wird absichtlich verloren
             final boolean SIMULATE_PONG_LOSS = true;
 
+            //merkt sich ob Pong absichtlichtlich verworfen wurde
+            boolean pongAlreadyLost = false;
+
             System.out.println("Server gestartet...");
 
-            byte[] receiveData = new byte[1024];
+            //nächst erwartete Sequenznummer
+            int expectedSequence = 1;     
 
-            // Nächste erwartete Sequenznummer
-            int expectedSequence = 1;
 
+            //Server wartet auf neue Ping-Nachricht
             while (true) {
+
+                byte[] receiveData = new byte[1024];
 
                 DatagramPacket receivePacket = new DatagramPacket(receiveData, receiveData.length);
 
@@ -36,30 +41,56 @@ public class UDPServerGoBackN {
                 // Nachricht zerlegen
                 String[] parts = message.split(";");
                 try{
-                    if (parts.length == 3 && parts[0].equals("PING")) {
+                    //prüfen obe gültige Ping ist -> GoBackN verwendet nur noch Sequenznummer
+                    if (parts.length == 2 && parts[0].equals("PING")) {
 
-                        // Sequenznummer und Versuch übernehmen
+                        // Sequenznummer auslesen
                         int sequence = Integer.parseInt(parts[1]);
-                       // int attempt = Integer.parseInt(parts[2]);
-//-----------ab hier anders-----------------------
-                        if (sequence == expectedSequence) {
 
+                        if(sequence<=0){
+                            System.out.println("Ungültige Sequenznummer");
+                            continue;
+                        }
+                    
+//-----------ab hier anders-----------------------
+
+                        // 1. Ping-Nachricht auswerten
+
+                        if (sequence == expectedSequence) {
+                            //neue Nachricht ist angekommen
                             System.out.println("Neuer Ping: " + sequence);
 
                             // Nächste erwartete Sequenznummer
                             expectedSequence++;
 
-                        } else {
-
+                        } else if(sequence < expectedSequence){
+                            //nachricht wurde bereits empfangen -> wird nicht erneut verarbeitet
                             System.out.println("Doppelter oder verspäteter Ping: " + sequence);
+                        }else{
+                            //Nachricht nicht in Reihenfolge -> bei GoBackN werden solche NAchrichten verworfen vom Empfänger
+                            System.out.println("Ping außerhalb der Reihenfolge: "+ sequence);
                         }
 
-                        // Kumulative Bestätigung:
+                        // 2. Kumulative Bestätigung
+
                         // Alle Nachrichten bis zu dieser Nummer sind angekommen.
                         int ack = expectedSequence - 1;
 
-                        // Künstliche Verzögerung
+                        // 3. Künstliche Verzögerung
+                        //Server wartet 200ms -> Pipelining kann besser beobachtet werden
                         Thread.sleep(200);
+
+                        // 4. Pong Verlust simullieren
+
+                        //Bestätigung für Sequenznummer 3 wird absichtlich beim 1. Mal verworfen
+                        if(SIMULATE_PONG_LOSS && ack >=3 && !pongAlreadyLost){
+                            System.out.println("Pong wird testweise verworfen: "+ack);
+                            
+                            pongAlreadyLost = true;
+                            continue; //keine Antwort verschicken
+                        }
+                        
+                        // 5. Pong-Nachricht zurücksenden
 
                         // Passende Pong-Nachricht erstellen mit der selben Sequenznummer
                         String response = "PONG;" + ack;
@@ -78,12 +109,13 @@ public class UDPServerGoBackN {
 
                 
                 }catch(NumberFormatException e){
-                System.out.println("Ungültige Nachricht");
+                    //flas Sequenznummer keine gültige zahl ist
+                    System.out.println("Ungültige Nachricht");
                 }
             }
         }catch(Exception e ){
             System.out.println("Serverfehler: "+e.getMessage());
-        } finally{
+        } finally{ //Socket am Ende schließen
             if(serverSocket !=null){
                 serverSocket.close();
                 System.out.println("Server-Socket ist geschlossen");
