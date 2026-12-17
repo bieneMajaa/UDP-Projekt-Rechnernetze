@@ -11,8 +11,8 @@ public class UDPClientGoBackN {
         DatagramSocket clientSocket = null;
         
         //für test -> Ping wird absichtlich verloren
-        final boolean SIMULATE_PING_LOSS = false;
-        boolean pingAlreadyLost = false;
+        final boolean SIMULATE_PING_LOSS = false; //schaltet Simulation an/aus
+        boolean pingAlreadyLost = false; //speichert es
 
         try{
 
